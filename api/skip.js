@@ -8,7 +8,8 @@
 
   Environment variable (set di dashboard Vercel atau lewat `vercel env add`):
     THERESAV_API_KEY      key untuk api.theresav.com (provider "theresav")
-    THERESAV_EU_API_KEY   key untuk api.theresav.eu (provider "theresav_eu"); jika kosong memakai THERESAV_API_KEY
+    THERESAV_EU_API_KEY   key untuk api.theresav.eu (provider "theresav_eu"); nama THERESAVEU_API_KEY juga diterima;
+                          jika keduanya kosong memakai THERESAV_API_KEY. (.eu mengirim key lewat ?apikey=)
     FGSI_API_KEY          key untuk fgsi.dpdns.org (provider "fgsi", opsional)
     PROVIDER_ORDER        urutan provider, default "theresav,theresav_eu,fgsi"
                           Nama yang tersedia: theresav, theresav_eu, fgsi, bypassvip (tidak dipakai)
@@ -22,6 +23,8 @@
 */
 
 const R = require("./_redis");
+const Cfg = require("./_config"); // key/base URL/urutan yang diatur lewat bot Telegram (menimpa env)
+const Tg = require("./_tg");       // notifikasi ke grup Telegram
 
 const LOG_MAX = 1000;                     // jumlah log terbaru yang disimpan
 const STAT_TTL = 60 * 60 * 24 * 90;       // statistik harian disimpan 90 hari
@@ -102,7 +105,6 @@ function pickLink(text, input) {
 // Dicatat: waktu, layanan, link asal dan hasil, hasil proses, server, durasi, IP + perkiraan lokasi, jenis perangkat.
 // Pengaturan di Vercel: LOG_URLS=0 (hanya host, tanpa link asal), LOG_RESULT=0 (tanpa link hasil), LOG_IP=0 (tanpa IP dan lokasi).
 async function logEvent(ev) {
-  if (!R.cfg()) return;
   try {
     const day = new Date(ev.t + 7 * 3600e3).toISOString().slice(0, 10); // hari WIB
     const sk = "skip:stat:" + day;
@@ -124,7 +126,10 @@ async function logEvent(ev) {
     if (ev.ok) {
       cmds.push(["HINCRBY", sk, "ok", 1], ["HINCRBY", sk, "so:" + ev.service, 1], ["HINCRBY", sk, "p:" + ev.provider, 1]);
     }
-    await Promise.race([R.redis(cmds), new Promise(function (r) { setTimeout(r, 1500); })]);
+    // Riwayat semua pengguna dikirim ke grup Telegram; pencatatan Redis hanya bila terpasang.
+    const jobs = [Tg.notify(ev)];
+    if (R.cfg()) jobs.push(R.redis(cmds));
+    await Promise.race([Promise.all(jobs), new Promise(function (r) { setTimeout(r, 2500); })]);
   } catch (e) { /* pencatatan tidak boleh mengganggu hasil */ }
 }
 
@@ -146,13 +151,16 @@ const PROVIDERS = {
     map: THERESAV_MAP
   },
   // Provider terpisah untuk alamat .eu (aktif jika "theresav_eu" ada di PROVIDER_ORDER)
-  theresaveu: {
+  theresav_eu: {
     name: "Theresav EU",
-    keyEnv: "THERESAVEU_API_KEY",
-    keyEnvAlt: "THERESAV_API_KEY", // bila key khusus .eu kosong, pakai key Theresav utama
-    baseEnv: "THERESAVEU_BASE_URL",
+    keyEnv: "THERESAV_EU_API_KEY",
+    // Nama lain yang diterima, lalu key Theresav utama jika key khusus .eu kosong
+    keyEnvAlts: ["THERESAVEU_API_KEY"],
+    fallbackProvider: "theresav", // bila tidak ada key khusus .eu, pakai key Theresav utama
+    baseEnv: "THERESAV_EU_BASE_URL",
     base: "https://api.theresav.eu/api/bypass/",
-    auth: { type: "header", name: "x-apikey" },
+    // api.theresav.eu mewajibkan parameter ?apikey= (header x-api-key tetap dikirim juga)
+    auth: { type: "query", name: "apikey", alsoHeader: "x-api-key" },
     map: THERESAV_MAP
   },
   fgsi: {
@@ -193,12 +201,19 @@ const PROVIDERS = {
   }
 };
 
-function keyOf(p) { return (p.keyEnv && process.env[p.keyEnv]) || (p.keyEnvAlt && process.env[p.keyEnvAlt]) || ""; }
+Object.keys(PROVIDERS).forEach(function (id) { PROVIDERS[id].id = id; });
+function keyOf(p) {
+  const rt = Cfg.current().keys[p.id];            // 1) key yang diatur lewat bot
+  if (rt) return rt;
+  const names = [p.keyEnv].concat(p.keyEnvAlts || []).filter(Boolean);
+  for (let i = 0; i < names.length; i++) { if (process.env[names[i]]) return process.env[names[i]]; }   // 2) env Vercel
+  return p.fallbackProvider ? keyOf(PROVIDERS[p.fallbackProvider]) : "";   // 3) key provider utama
+}
 function isReady(p) { return !p.keyEnv || Boolean(keyOf(p)); }
 
 // Sebagian layanan lambat (mis. bicolink bisa ±10 detik), jadi batasnya longgar.
-const ATTEMPT_TIMEOUT_MS = 230000; // batas waktu per percobaan
-const TOTAL_BUDGET_MS = 250000;    // batas total (maxDuration fungsi = 60 detik di vercel.json)
+const ATTEMPT_TIMEOUT_MS = 230000; // batas waktu per percobaan (dipertahankan dari versi GitHub)
+const TOTAL_BUDGET_MS = 250000;    // batas total (maxDuration fungsi = 300 detik di vercel.json)
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -219,11 +234,12 @@ function originAllowed(req) {
 }
 
 function providerOrder() {
-  const raw = process.env.PROVIDER_ORDER || "theresav,theresav_eu,fgsi";
+  const rt = Cfg.current();
+  const raw = rt.order || process.env.PROVIDER_ORDER || "theresav,theresav_eu,fgsi";
   const seen = {};
   return raw.split(",").map(function (s) { return s.trim().toLowerCase(); })
     .filter(function (id) {
-      if (!PROVIDERS[id] || seen[id]) return false;
+      if (!PROVIDERS[id] || seen[id] || rt.off.indexOf(id) !== -1) return false;
       seen[id] = true; return true;
     });
 }
@@ -236,10 +252,15 @@ function allServices() {
   return set;
 }
 
-// Satu alamat per provider (bisa diganti lewat env baseEnv).
+// Satu alamat per provider. Prioritas: base URL dari bot Telegram, lalu env baseEnv, lalu bawaan.
 function baseOf(p) {
-  const b = String((p.baseEnv && process.env[p.baseEnv]) || p.base).split(",")[0].trim();
+  const fromBot = Cfg.normalizeBase(p.id, Cfg.current().bases[p.id] || "");
+  const b = String(fromBot || (p.baseEnv && process.env[p.baseEnv]) || p.base).split(",")[0].trim();
   return b.slice(-1) === "/" ? b : b + "/";
+}
+function baseSource(p) {
+  if (Cfg.normalizeBase(p.id, Cfg.current().bases[p.id] || "")) return "bot";
+  return (p.baseEnv && process.env[p.baseEnv]) ? "env" : "bawaan";
 }
 
 function buildRequest(p, remote, target, key, baseUrl) {
@@ -254,9 +275,11 @@ function buildRequest(p, remote, target, key, baseUrl) {
     headers[p.auth.name] = key;
     return { url: u + "url=" + encodeURIComponent(target), headers: headers };
   }
+  const headers = { Accept: "application/json, text/plain, */*" };
+  if (p.auth.alsoHeader) headers[p.auth.alsoHeader] = key;
   return {
     url: u + p.auth.name + "=" + encodeURIComponent(key) + "&url=" + encodeURIComponent(target),
-    headers: { Accept: "application/json, text/plain, */*" }
+    headers: headers
   };
 }
 
@@ -297,6 +320,7 @@ async function attempt(p, remote, target, key, timeoutMs, baseUrl) {
 }
 
 module.exports = async function handler(req, res) {
+  await Cfg.load(); // muat pengaturan dari bot (cache 30 detik)
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return send(res, 405, { success: false, message: "Metode tidak diizinkan" });
@@ -319,7 +343,8 @@ module.exports = async function handler(req, res) {
           inOrder: ord.indexOf(id) !== -1,
           keyEnv: PROVIDERS[id].keyEnv,
           keySet: isReady(PROVIDERS[id]),
-          host: (function () { try { return new URL(baseOf(PROVIDERS[id])).host; } catch (e) { return ""; } })()
+          host: (function () { try { return new URL(baseOf(PROVIDERS[id])).host; } catch (e) { return ""; } })(),
+          baseSource: baseSource(PROVIDERS[id])
         };
       })
     });
@@ -341,6 +366,7 @@ module.exports = async function handler(req, res) {
   const order = providerOrder();
   const configured = order.filter(function (id) { return isReady(PROVIDERS[id]); });
   if (!configured.length) {
+    await logEvent({ t: Date.now(), who: who, service: service, host: parsed.hostname.replace(/^www\./, ""), url: target, ok: false, ms: 0, err: "Belum ada API key yang diatur di server" });
     return send(res, 500, {
       success: false,
       message: "Belum ada API key yang diatur di server (" +
