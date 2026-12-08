@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Sticker — vanXone</title>
+<meta name="description" content="Buat stiker WhatsApp yang bunyi: pilih gambar atau video, tambahkan suara, salin perintahnya ke bot vanXone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0f17;--card:#121826;--card2:#171f31;--line:#232d45;--txt:#eef2fb;--mut:#93a1bd;--acc:#3b82f6;--acc2:#2563eb;--ok:#22c55e;--err:#f87171}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#1d2c4d 0,transparent 60%),var(--bg);color:var(--txt);font-family:"Instrument Sans",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(28px,5vw,44px);margin:0 0 6px;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0 0 26px;max-width:640px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 4px}.hint{color:var(--mut);font-size:13px;margin:0 0 12px;line-height:1.5}
+.drop{border:1.5px dashed #33415f;border-radius:14px;padding:22px;text-align:center;color:var(--mut);cursor:pointer;transition:.15s;background:var(--card2)}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--txt)}
+.drop b{color:var(--txt)}.fname{margin-top:8px;font-size:13px;color:var(--acc);word-break:break-all}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
+input[type=text],input[type=number],select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;cursor:pointer}
+.check input{margin-top:3px;accent-color:var(--acc);width:17px;height:17px}
+.check span{font-size:14px}.check small{display:block;color:var(--mut);margin-top:2px;line-height:1.45}
+.preview{position:sticky;top:18px}
+.stage{aspect-ratio:1;border-radius:14px;overflow:hidden;background:repeating-conic-gradient(#1a2236 0 25%,#141b2c 0 50%) 0 0/28px 28px;display:grid;place-items:center}
+.stage canvas{width:100%;height:100%;display:block}
+.empty{color:var(--mut);font-size:14px;padding:20px;text-align:center}
+#wave{width:100%;height:64px;display:block;margin-top:12px;background:var(--card2);border:1px solid var(--line);border-radius:10px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:var(--acc);color:#fff;margin-top:14px}
+.btn:hover{background:var(--acc2)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:600}
+.msg{font-size:13px;margin-top:12px;line-height:1.5;display:none}
+.msg.err{color:var(--err);display:block}.msg.ok{color:var(--ok);display:block}
+#result{display:none}#cmd{width:100%;background:#0d1322;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font-size:12.5px;word-break:break-all;line-height:1.6}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+@media(max-width:820px){.steps{grid-template-columns:1fr}}
+.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.step b{display:block;margin-bottom:5px}.step p{color:var(--mut);font-size:13.5px;line-height:1.55;margin:0}
+.val{color:var(--txt);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Audio Sticker, stiker yang bunyi.</h1>
+  <p class="sub">Pilih foto, GIF, atau video, tambahkan suara, atur semuanya di sini. Hasilnya satu perintah berisi link sekali pakai. Tempel ke bot vanXone dan stikernya jadi.</p>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>1. Gambar atau video</h2>
+        <p class="hint">Foto, GIF, video, atau stiker .webp. Maks 20 MB. Video diambil frame-nya jadi stiker dan suaranya bisa ikut dipakai.</p>
+        <div class="drop" id="dropMedia"><b>Pilih file</b> atau seret ke sini<div class="fname" id="mediaName"></div></div>
+        <input type="file" id="fileMedia" accept="image/*,video/*,.webp" hidden>
+      </section>
+
+      <section class="card">
+        <h2>2. Audio</h2>
+        <p class="hint">MP3, VN, M4A, atau WAV. Wajib untuk foto. Untuk video, kosongkan kalau mau pakai suara videonya.</p>
+        <div class="drop" id="dropAudio"><b>Pilih audio</b> atau seret ke sini<div class="fname" id="audioName"></div></div>
+        <input type="file" id="fileAudio" accept="audio/*,.ogg,.opus,.m4a" hidden>
+      </section>
+
+      <section class="card">
+        <h2>3. Nama stiker</h2>
+        <p class="hint">Tampil sebagai pack dan author di WhatsApp.</p>
+        <div class="row">
+          <div><label for="pack">Nama pack</label><input type="text" id="pack" maxlength="64" placeholder="Audio Sticker"></div>
+          <div><label for="author">Author</label><input type="text" id="author" maxlength="64" placeholder="vanXone"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>4. Pengaturan</h2>
+        <p class="hint">Semua opsional. Pratinjau mengikuti pengaturanmu.</p>
+        <label for="fit">Bentuk gambar</label>
+        <select id="fit"><option value="cover">Isi penuh (crop)</option><option value="contain">Utuh (tanpa crop)</option></select>
+        <label>Efek suara</label>
+        <div class="chips" id="effects"></div>
+        <label>Volume <span class="val" id="volVal">1.0x</span></label>
+        <input type="range" id="volume" min="0.1" max="2" step="0.1" value="1">
+        <label>Kecepatan audio <span class="val" id="spdVal">1.00x</span></label>
+        <input type="range" id="speed" min="0.5" max="2" step="0.05" value="1">
+        <div class="row">
+          <div><label for="trimStart">Potong dari (detik)</label><input type="number" id="trimStart" min="0" step="0.1" value="0"></div>
+          <div><label for="trimEnd">Sampai (detik, 0 = akhir)</label><input type="number" id="trimEnd" min="0" step="0.1" value="0"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="fade"><span>Fade in dan out<small>Suara masuk dan keluar perlahan.</small></span></label>
+        <label class="check"><input type="checkbox" id="normalize"><span>Ratakan volume<small>Suara pelan dan keras jadi seimbang.</small></span></label>
+        <label class="check"><input type="checkbox" id="long"><span>Durasi panjang<small>Sampai 60 detik. Bawaan 25 detik.</small></span></label>
+      </section>
+    </div>
+
+    <aside class="preview">
+      <section class="card">
+        <h2>Pratinjau</h2>
+        <p class="hint">Begini kira-kira stikernya di WhatsApp.</p>
+        <div class="stage"><canvas id="stage" width="512" height="512" style="display:none"></canvas><div class="empty" id="stageEmpty">Belum ada gambar</div></div>
+        <canvas id="wave" width="640" height="128"></canvas>
+        <button class="btn ghost" id="playBtn" disabled>▶ Putar suara hasil proses</button>
+        <button class="btn" id="makeBtn" disabled>Buat link</button>
+        <div class="msg" id="msg"></div>
+        <div id="result">
+          <label>Linknya siap — berlaku <span class="val" id="countdown">30:00</span>, sekali pakai</label>
+          <div id="cmd"></div>
+          <button class="btn ghost" id="copyBtn">Salin perintah</button>
+          <p class="hint" style="margin-top:10px">Kirim perintah itu ke bot vanXone (chat pribadi atau grup). Stiker bersuara dikirim balik, tinggal ketuk untuk memutar.</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <h2 style="margin:26px 0 14px">Tiga langkah.</h2>
+  <div class="steps">
+    <div class="step"><b>1. Atur di sini</b><p>Unggah gambar dan audio, pilih efek, volume, dan potongan. Pratinjau langsung jalan.</p></div>
+    <div class="step"><b>2. Salin link</b><p>Tekan Buat link, lalu Salin. Link berlaku 30 menit dan sekali pakai.</p></div>
+    <div class="step"><b>3. Tempel ke bot</b><p>Kirim perintahnya ke bot vanXone. Stiker bersuara dikirim balik, tinggal ketuk untuk memutar.</p></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const EFFECTS=[["none","Tanpa"],["deep","Berat"],["chipmunk","Cempreng"],["bass","Bass"],["echo","Gema"],["fast","Cepat"],["slow","Lambat"],["reverse","Mundur"]];
+let effect="none",mediaEl=null,mediaKind=null,audioBuf=null,audioFromVideo=false,playing=null,cdTimer=null;
+const actx=new (window.AudioContext||window.webkitAudioContext)();
+
+EFFECTS.forEach(([v,t])=>{const b=document.createElement("button");b.className="chip"+(v==="none"?" on":"");b.textContent=t;b.onclick=()=>{effect=v;document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")};$("effects").appendChild(b)});
+
+function msg(t,ok){const m=$("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err")}
+function ready(){$("makeBtn").disabled=!(mediaEl&&audioBuf);$("playBtn").disabled=!audioBuf}
+
+function drawStage(){
+  const c=$("stage"),x=c.getContext("2d");x.clearRect(0,0,512,512);
+  if(!mediaEl)return;
+  const w=mediaEl.videoWidth||mediaEl.naturalWidth,h=mediaEl.videoHeight||mediaEl.naturalHeight;
+  if(!w||!h)return;
+  const fit=$("fit").value,s=fit==="cover"?Math.max(512/w,512/h):Math.min(512/w,512/h);
+  x.drawImage(mediaEl,(512-w*s)/2,(512-h*s)/2,w*s,h*s);
+}
+$("fit").onchange=drawStage;
+
+async function decodeAudio(file){
+  const ab=await file.arrayBuffer();
+  return await actx.decodeAudioData(ab.slice(0));
+}
+function drawWave(){
+  const c=$("wave"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);
+  if(!audioBuf)return;
+  const d=audioBuf.getChannelData(0),n=120,step=Math.floor(d.length/n);
+  x.fillStyle="#3b82f6";
+  for(let i=0;i<n;i++){let p=0;for(let j=0;j<step;j+=Math.max(1,step>>4))p=Math.max(p,Math.abs(d[i*step+j]||0));const h=Math.max(3,p*c.height);x.fillRect(i*(c.width/n)+1,(c.height-h)/2,c.width/n-2,h)}
+}
+
+async function setMedia(file){
+  if(!file)return;
+  if(file.size>20*1024*1024)return msg("File media lebih dari 20 MB.");
+  $("mediaName").textContent=file.name;
+  const url=URL.createObjectURL(file);
+  if(file.type.startsWith("video/")){
+    mediaKind="video";const v=document.createElement("video");v.src=url;v.muted=true;v.playsInline=true;v.loop=true;
+    await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=rej});
+    mediaEl=v;v.play().catch(()=>{});
+    const loop=()=>{drawStage();if(mediaEl===v)requestAnimationFrame(loop)};loop();
+    if(!audioBuf||audioFromVideo){
+      try{audioBuf=await decodeAudio(file);audioFromVideo=true;$("audioName").textContent="Suara dari video: "+file.name;drawWave()}
+      catch(e){msg("Suara video tidak bisa dibaca, pilih file audio terpisah.")}
+    }
+  }else{
+    mediaKind="image";const img=new Image();img.src=url;
+    await new Promise((res,rej)=>{img.onload=res;img.onerror=rej});
+    mediaEl=img;drawStage();
+  }
+  $("stage").style.display="block";$("stageEmpty").style.display="none";
+  msg("",true);ready();
+}
+async function setAudio(file){
+  if(!file)return;
+  if(file.size>20*1024*1024)return msg("File audio lebih dari 20 MB.");
+  try{audioBuf=await decodeAudio(file);audioFromVideo=false;$("audioName").textContent=file.name;drawWave();msg("",true)}
+  catch(e){msg("Audio tidak bisa dibaca. Coba format MP3, M4A, WAV, atau OGG.")}
+  ready();
+}
+function bindDrop(drop,input,fn){
+  const d=$(drop),i=$(input);
+  d.onclick=()=>i.click();
+  i.onchange=()=>fn(i.files[0]);
+  ["dragover","dragenter"].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.add("over")}));
+  ["dragleave","drop"].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.remove("over")}));
+  d.addEventListener("drop",ev=>fn(ev.dataTransfer.files[0]));
+}
+bindDrop("dropMedia","fileMedia",setMedia);
+bindDrop("dropAudio","fileAudio",setAudio);
+$("volume").oninput=e=>$("volVal").textContent=Number(e.target.value).toFixed(1)+"x";
+$("speed").oninput=e=>$("spdVal").textContent=Number(e.target.value).toFixed(2)+"x";
+
+async function renderAudio(){
+  const cap=$("long").checked?60:25;
+  const rateFx={deep:.72,chipmunk:1.38,fast:1.5,slow:.75}[effect]||1;
+  const rate=Number($("speed").value)*rateFx;
+  let start=Math.max(0,Number($("trimStart").value)||0);
+  let end=Number($("trimEnd").value)||0;
+  if(end<=start)end=audioBuf.duration;
+  end=Math.min(end,audioBuf.duration);
+  const segDur=Math.min(end-start,cap*rate);
+  if(segDur<=0)throw new Error("Potongan audio kosong.");
+  const sr=audioBuf.sampleRate,seg=new OfflineAudioContext(1,Math.ceil(segDur*sr),sr);
+  const s0=seg.createBufferSource();s0.buffer=audioBuf;s0.connect(seg.destination);s0.start(0,start,segDur);
+  let mono=await seg.startRendering();
+  if(effect==="reverse"){
+    const d=mono.getChannelData(0),rev=actx.createBuffer(1,d.length,sr),rd=rev.getChannelData(0);
+    for(let i=0;i<d.length;i++)rd[i]=d[d.length-1-i];
+    mono=rev;
+  }
+  const outDur=segDur/rate,outSr=24000;
+  const off=new OfflineAudioContext(1,Math.ceil(outDur*outSr),outSr);
+  const src=off.createBufferSource();src.buffer=mono;src.playbackRate.value=rate;
+  let node=src;
+  if(effect==="bass"){const f=off.createBiquadFilter();f.type="lowshelf";f.frequency.value=180;f.gain.value=14;node.connect(f);node=f}
+  const g=off.createGain(),vol=Number($("volume").value);
+  if($("fade").checked){
+    const fd=Math.min(1,outDur/4);
+    g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(vol,fd);
+    g.gain.setValueAtTime(vol,Math.max(fd,outDur-fd));g.gain.linearRampToValueAtTime(0,outDur);
+  }else g.gain.value=vol;
+  node.connect(g);g.connect(off.destination);
+  if(effect==="echo"){
+    const dl=off.createDelay(1);dl.delayTime.value=.28;
+    const fb=off.createGain();fb.gain.value=.35;
+    const wet=off.createGain();wet.gain.value=.5;
+    g.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(off.destination);
+  }
+  src.start();
+  const rendered=await off.startRendering();
+  return {buffer:rendered,seconds:Math.max(1,Math.round(outDur))};
+}
+function wavBlob(buffer){
+  const d=buffer.getChannelData(0);let peak=0;
+  for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]));
+  const scale=$("normalize").checked&&peak>0?0.95/peak:1;
+  const n=d.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  ws(0,"RIFF");v.setUint32(4,36+n*2,true);ws(8,"WAVEfmt ");v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,buffer.sampleRate,true);
+  v.setUint32(28,buffer.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  ws(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,d[i]*scale));v.setInt16(44+i*2,s*32767,true)}
+  return new Blob([ab],{type:"audio/wav"});
+}
+async function b64(blob){
+  const buf=new Uint8Array(await blob.arrayBuffer());let s="";
+  for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+  return btoa(s);
+}
+
+$("playBtn").onclick=async()=>{
+  if(playing){playing.stop();playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";return}
+  try{
+    await actx.resume();
+    const {buffer}=await renderAudio();
+    const src=actx.createBufferSource();src.buffer=buffer;src.connect(actx.destination);
+    src.onended=()=>{playing=null;$("playBtn").textContent="▶ Putar suara hasil proses"};
+    playing=src;src.start();$("playBtn").textContent="⏸ Berhenti";
+  }catch(e){msg(e.message)}
+};
+
+$("makeBtn").onclick=async()=>{
+  const btn=$("makeBtn");btn.disabled=true;btn.textContent="Membuat link...";
+  try{
+    drawStage();
+    const stickerBlob=await new Promise(res=>$("stage").toBlob(res,"image/webp",0.85));
+    if(!stickerBlob||stickerBlob.type!=="image/webp")throw new Error("Browser ini tidak bisa membuat stiker .webp. Coba Chrome.");
+    const {buffer,seconds}=await renderAudio();
+    const payload={
+      sticker:await b64(stickerBlob),
+      audio:await b64(wavBlob(buffer)),
+      pack:$("pack").value.trim()||"Audio Sticker",
+      author:$("author").value.trim()||"vanXone",
+      seconds:seconds,animated:false
+    };
+    const r=await fetch("/api/audiosticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok)throw new Error(j.error||("Server error "+r.status));
+    $("cmd").textContent=j.command;
+    $("result").style.display="block";
+    msg("Link siap. Tempel perintahnya ke bot vanXone.",true);
+    let left=j.expiresIn||1800;clearInterval(cdTimer);
+    const tick=()=>{$("countdown").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");if(left--<=0)clearInterval(cdTimer)};
+    tick();cdTimer=setInterval(tick,1000);
+  }catch(e){msg(e.message||"Gagal membuat link.")}
+  btn.disabled=false;btn.textContent="Buat link";
+};
+$("copyBtn").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("cmd").textContent);msg("Perintah tersalin.",true)}
+  catch(e){msg("Gagal menyalin otomatis, salin manual teks perintahnya.")}
+};
+</script>
+</body>
+</html>

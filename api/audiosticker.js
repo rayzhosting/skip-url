@@ -1,0 +1,98 @@
+/* Audio Sticker: simpan stiker .webp + audio .wav hasil proses web selama
+   30 menit di Redis, lalu bot vanXone mengambilnya SEKALI lewat GET ?id=...
+   (GETDEL, jadi link langsung hangus setelah dipakai). */
+const crypto = require("crypto");
+const R = require("./_redis");
+
+const TTL = 1800; // 30 menit
+const MAX_STICKER_B64 = 1400000; // ~1 MB webp
+const MAX_AUDIO_B64 = 4000000; // ~3 MB wav
+const ID_RE = /^[A-Za-z0-9_-]{20,64}$/;
+
+function send(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(obj));
+}
+
+function magic(b64, a, b) {
+  try {
+    const buf = Buffer.from(String(b64).slice(0, 64), "base64");
+    return buf.length >= 12 &&
+      buf.toString("ascii", 0, 4) === a &&
+      buf.toString("ascii", 8, 12) === b;
+  } catch (e) { return false; }
+}
+
+async function readBody(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  if (typeof req.body === "string" && req.body) return JSON.parse(req.body);
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 4600000) throw new Error("Payload terlalu besar");
+    chunks.push(c);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
+  if (!R.cfg()) return send(res, 503, { ok: false, error: "Penyimpanan belum diatur di server" });
+
+  try {
+    if (req.method === "GET") {
+      const id = new URL(req.url, "https://x").searchParams.get("id") || "";
+      if (!ID_RE.test(id)) return send(res, 400, { ok: false, error: "Link tidak valid" });
+      const r = await R.redis([["GETDEL", "as:" + id]]);
+      if (!r[0]) return send(res, 404, { ok: false, error: "Link sudah dipakai atau kedaluwarsa" });
+      const data = JSON.parse(r[0]);
+      return send(res, 200, Object.assign({ ok: true }, data));
+    }
+
+    if (req.method !== "POST") return send(res, 405, { ok: false, error: "Method tidak didukung" });
+
+    // Rate limit sederhana per IP: maks 20 link / 10 menit.
+    const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
+    const rlKey = "as:rl:" + crypto.createHash("sha256").update(ip).digest("hex").slice(0, 24);
+    const rl = await R.redis([["INCR", rlKey], ["EXPIRE", rlKey, 600]]);
+    if (Number(rl[0]) > 20) return send(res, 429, { ok: false, error: "Terlalu sering membuat link, coba lagi nanti" });
+
+    const body = await readBody(req);
+    const sticker = String(body.sticker || "");
+    const audio = String(body.audio || "");
+    if (!sticker || sticker.length > MAX_STICKER_B64 || !magic(sticker, "RIFF", "WEBP")) {
+      return send(res, 400, { ok: false, error: "Stiker tidak valid atau terlalu besar (maks ~1 MB)" });
+    }
+    if (!audio || audio.length > MAX_AUDIO_B64 || !magic(audio, "RIFF", "WAVE")) {
+      return send(res, 400, { ok: false, error: "Audio tidak valid atau terlalu besar" });
+    }
+    const seconds = Math.max(1, Math.min(60, Math.round(Number(body.seconds) || 0) || 1));
+    const data = {
+      sticker: sticker,
+      audio: audio,
+      pack: String(body.pack || "Audio Sticker").slice(0, 64),
+      author: String(body.author || "vanXone").slice(0, 64),
+      seconds: seconds,
+      animated: Boolean(body.animated)
+    };
+    const id = crypto.randomBytes(24).toString("base64url");
+    await R.redis([["SET", "as:" + id, JSON.stringify(data), "EX", TTL, "NX"]]);
+    const host = String(req.headers.host || "bypass.rayzstore.web.id").replace(/[^A-Za-z0-9.\-:]/g, "");
+    const url = "https://" + host + "/api/audiosticker?id=" + id;
+    return send(res, 200, {
+      ok: true,
+      id: id,
+      url: url,
+      command: ".audiosticker " + url,
+      expiresIn: TTL
+    });
+  } catch (e) {
+    return send(res, 500, { ok: false, error: "Gagal memproses: " + (e && e.message ? e.message : "error") });
+  }
+};
