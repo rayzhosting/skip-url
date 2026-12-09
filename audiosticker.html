@@ -256,10 +256,10 @@ async function renderAudio(){
   const rendered=await off.startRendering();
   return {buffer:rendered,seconds:Math.max(1,Math.round(outDur))};
 }
-function wavBlob(buffer){
+function wavBlob(buffer,forceNormalize){
   const d=buffer.getChannelData(0);let peak=0;
   for(let i=0;i<d.length;i++)peak=Math.max(peak,Math.abs(d[i]));
-  const scale=$("normalize").checked&&peak>0?0.95/peak:1;
+  const scale=(forceNormalize||$("normalize").checked)&&peak>0?0.95/peak:1;
   const n=d.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);
   const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   ws(0,"RIFF");v.setUint32(4,36+n*2,true);ws(8,"WAVEfmt ");v.setUint32(16,16,true);
@@ -275,21 +275,20 @@ async function b64(blob){
   return btoa(s);
 }
 
-$("playBtn").onclick=()=>{
+$("playBtn").onclick=async()=>{
   const a=$("previewAudio");
   if(!a.paused){a.pause();return}
-  if(!audioUrl)return msg("Audio belum dipilih.");
-  const start=Math.max(0,Number($("trimStart").value)||0);
-  let end=Number($("trimEnd").value)||0;
-  const cap=$("long").checked?60:25;
-  if(end<=start)end=start+cap;
-  end=Math.min(end,start+cap);
-  a.playbackRate=Number($("speed").value)||1;
-  a.volume=Math.min(1,Number($("volume").value)||1);
-  a.ontimeupdate=()=>{if(a.currentTime>=end&&a.currentTime>start+0.3)a.pause()};
-  const begin=()=>{try{a.currentTime=start}catch(e){} a.play().catch(e=>{if(e.name!=="AbortError")msg("Preview gagal diputar: "+e.message)})};
-  if(a.readyState>=1)begin();
-  else{a.addEventListener("loadedmetadata",begin,{once:true});a.load()}
+  if(!audioBuf)return msg("Audio belum dipilih.");
+  try{
+    $("playBtn").textContent="Menyiapkan suara...";
+    const {buffer}=await renderAudio();
+    a.src=URL.createObjectURL(wavBlob(buffer,true));
+    a.volume=1;a.muted=false;
+    await a.play();
+  }catch(e){
+    if(e.name!=="AbortError")msg("Tekan tombol play di pemutar di atas untuk mendengar preview.");
+    $("playBtn").textContent="▶ Putar suara hasil proses";
+  }
 };
 $("previewAudio").addEventListener("play",()=>$("playBtn").textContent="⏸ Berhenti");
 $("previewAudio").addEventListener("pause",()=>$("playBtn").textContent="▶ Putar suara hasil proses");
