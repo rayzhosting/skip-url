@@ -1,61 +1,60 @@
 {
-    "cleanUrls": true,
-    "functions": {
-        "api/skip.js": {
-            "maxDuration": 300
-        }
-    },
-    "headers": [
+  "cleanUrls": true,
+  "functions": {
+    "api/skip.js": {
+      "maxDuration": 300
+    }
+  },
+  "headers": [
+    {
+      "headers": [
         {
-            "headers": [
-                {
-                    "key": "X-Content-Type-Options",
-                    "value": "nosniff"
-                },
-                {
-                    "key": "Accept-CH",
-                    "value": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version"
-                },
-                {
-                    "key": "Referrer-Policy",
-                    "value": "strict-origin-when-cross-origin"
-                }
-            ],
-            "source": "/(.*)"
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         },
         {
-            "headers": [
-                {
-                    "key": "X-Robots-Tag",
-                    "value": "noindex, nofollow"
-                }
-            ],
-            "source": "/admin"
-        }
-    ],
-    "redirects": [
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version"
+        },
         {
-            "destination": "https://fiona.rayzstore.web.id/",
-            "has": [
-                {
-                    "type": "host",
-                    "value": "bypass.rayzstore.web.id"
-                }
-            ],
-            "permanent": false,
-            "source": "/audiosticker"
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
         }
-    ],
-    "rewrites": [
+      ],
+      "source": "/(.*)"
+    },
+    {
+      "headers": [
         {
-            "destination": "/audiosticker.html",
-            "has": [
-                {
-                    "type": "host",
-                    "value": "fiona.rayzstore.web.id"
-                }
-            ],
-            "source": "/"
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
-    ]
+      ],
+      "source": "/admin"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/audiosticker",
+      "has": [
+        {
+          "type": "host",
+          "value": "bypass.rayzstore.web.id"
+        }
+      ],
+      "destination": "https://fiona.rayzstore.web.id/audiosticker",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "fiona.rayzstore.web.id"
+        }
+      ],
+      "destination": "/audiosticker",
+      "permanent": false
+    }
+  ]
 }
