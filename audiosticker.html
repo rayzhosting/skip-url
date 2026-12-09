@@ -139,7 +139,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <script>
 const $=id=>document.getElementById(id);
 const EFFECTS=[["none","Tanpa"],["deep","Berat"],["chipmunk","Cempreng"],["bass","Bass"],["echo","Gema"],["fast","Cepat"],["slow","Lambat"],["reverse","Mundur"]];
-let effect="none",mediaEl=null,mediaKind=null,audioBuf=null,audioFromVideo=false,playing=null,cdTimer=null,audioUrl=null;
+let effect="none",mediaEl=null,mediaFile=null,mediaKind=null,audioBuf=null,audioFromVideo=false,playing=null,cdTimer=null,audioUrl=null;
 const actx=new (window.AudioContext||window.webkitAudioContext)();
 
 EFFECTS.forEach(([v,t])=>{const b=document.createElement("button");b.className="chip"+(v==="none"?" on":"");b.textContent=t;b.onclick=()=>{effect=v;document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")};$("effects").appendChild(b)});
@@ -176,7 +176,7 @@ function drawWave(){
 async function setMedia(file){
   if(!file)return;
   if(file.size>20*1024*1024)return msg("File media lebih dari 20 MB.");
-  $("mediaName").textContent=file.name;
+  mediaFile=file;$("mediaName").textContent=file.name;
   const url=URL.createObjectURL(file);
   if(file.type.startsWith("video/")){
     mediaKind="video";const v=document.createElement("video");v.src=url;v.muted=true;v.playsInline=true;v.loop=true;
@@ -311,17 +311,27 @@ $("playBtn").onclick=async()=>{
 $("makeBtn").onclick=async()=>{
   const btn=$("makeBtn");btn.disabled=true;btn.textContent="Membuat link...";
   try{
-    drawStage();
-    const stickerBlob=await new Promise(res=>$("stage").toBlob(res,"image/webp",Number($("quality").value)/100));
-    if(!stickerBlob||stickerBlob.type!=="image/webp")throw new Error("Browser ini tidak bisa membuat stiker .webp. Coba Chrome.");
+    const isAnimMedia=mediaFile&&(mediaKind==="video"||mediaFile.type==="image/gif");
+    let stickerB64="",mediaB64="";
+    if(isAnimMedia){
+      if(mediaFile.size>3*1024*1024)throw new Error("Video/GIF lebih dari 3 MB. Potong atau kompres dulu.");
+      mediaB64=await b64(mediaFile);
+    }else{
+      drawStage();
+      const stickerBlob=await new Promise(res=>$("stage").toBlob(res,"image/webp",Number($("quality").value)/100));
+      if(!stickerBlob||stickerBlob.type!=="image/webp")throw new Error("Browser ini tidak bisa membuat stiker .webp. Coba Chrome.");
+      stickerB64=await b64(stickerBlob);
+    }
     const {buffer,seconds}=await renderAudio();
     const payload={
-      sticker:await b64(stickerBlob),
+      sticker:stickerB64,
+      media:mediaB64,
+      mediaKind:isAnimMedia?(mediaKind==="video"?"video":"gif"):"",
       audio:await b64(wavBlob(buffer)),
       pack:$("pack").value.trim()||"Audio Sticker",
       author:$("author").value.trim()||"vanXone",
       name:$("reqName").value.trim().slice(0,64),
-      seconds:seconds,animated:false
+      seconds:seconds,animated:Boolean(mediaB64)
     };
     const r=await fetch("/api/audiosticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>({}));

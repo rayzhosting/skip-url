@@ -32,7 +32,7 @@ async function readBody(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 4600000) throw new Error("Payload terlalu besar");
+    if (size > 8600000) throw new Error("Payload terlalu besar");
     chunks.push(c);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -82,8 +82,18 @@ module.exports = async function handler(req, res) {
     if (Number(rl[0]) > 20) return send(res, 429, { ok: false, error: "Terlalu sering membuat link, coba lagi nanti" });
 
     const sticker = String(body.sticker || "");
+    const media = String(body.media || "");
+    const mediaKind = body.mediaKind === "video" ? "video" : body.mediaKind === "gif" ? "gif" : "";
     const audio = String(body.audio || "");
-    if (!sticker || sticker.length > MAX_STICKER_B64 || !magic(sticker, "RIFF", "WEBP")) {
+    if (media) {
+      const head = Buffer.from(media.slice(0, 64), "base64");
+      const isGif = head.toString("ascii", 0, 3) === "GIF";
+      const isMp4 = head.toString("ascii", 4, 8) === "ftyp";
+      const isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+      if (!mediaKind || media.length > 4200000 || !(isGif || isMp4 || isWebm)) {
+        return send(res, 400, { ok: false, error: "Video/GIF tidak valid atau lebih dari 3 MB" });
+      }
+    } else if (!sticker || sticker.length > MAX_STICKER_B64 || !magic(sticker, "RIFF", "WEBP")) {
       return send(res, 400, { ok: false, error: "Stiker tidak valid atau terlalu besar (maks ~1 MB)" });
     }
     if (!audio || audio.length > MAX_AUDIO_B64 || !magic(audio, "RIFF", "WAVE")) {
@@ -92,6 +102,8 @@ module.exports = async function handler(req, res) {
     const seconds = Math.max(1, Math.min(60, Math.round(Number(body.seconds) || 0) || 1));
     const data = {
       sticker: sticker,
+      media: media,
+      mediaKind: mediaKind,
       audio: audio,
       pack: String(body.pack || "Audio Sticker").slice(0, 64),
       author: String(body.author || "vanXone").slice(0, 64),
