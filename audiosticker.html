@@ -115,7 +115,6 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <div class="stage"><canvas id="stage" width="512" height="512" style="display:none"></canvas><div class="empty" id="stageEmpty">Belum ada gambar</div></div>
         <canvas id="wave" width="640" height="128"></canvas>
         <button class="btn ghost" id="playBtn" disabled>▶ Putar suara hasil proses</button>
-        <button class="btn ghost" id="beepBtn" style="margin-top:10px">Tes bunyi</button>
         <button class="btn" id="makeBtn" disabled>Buat link</button>
         <div class="msg" id="msg"></div>
         <div id="result">
@@ -308,15 +307,6 @@ $("playBtn").onclick=async()=>{
   }catch(e){msg("Preview gagal diputar: "+e.message)}
 };
 
-$("beepBtn").onclick=async()=>{
-  const ctx=new (window.AudioContext||window.webkitAudioContext)();
-  await ctx.resume();
-  const o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.value=660;g.gain.value=1;
-  o.connect(g);g.connect(ctx.destination);
-  o.start();o.stop(ctx.currentTime+1.2);
-  msg("Tes bunyi diputar, status audio: "+ctx.state,true);
-};
 $("makeBtn").onclick=async()=>{
   const btn=$("makeBtn");btn.disabled=true;btn.textContent="Membuat link...";
   try{
