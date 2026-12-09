@@ -282,6 +282,9 @@ $("playBtn").onclick=async()=>{
   try{
     $("playBtn").textContent="Menyiapkan suara...";
     const {buffer}=await renderAudio();
+    let peak=0;const ch=buffer.getChannelData(0);
+    for(let i=0;i<ch.length;i+=10)peak=Math.max(peak,Math.abs(ch[i]));
+    msg(peak>0.001?"Preview diputar, level suara "+Math.round(peak*100)+"%":"Audio di bagian ini memang senyap, geser potong mulai.",peak>0.001);
     a.src=URL.createObjectURL(wavBlob(buffer,true));
     a.volume=1;a.muted=false;
     await a.play();
