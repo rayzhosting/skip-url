@@ -316,6 +316,11 @@ $("makeBtn").onclick=async()=>{
     if(isAnimMedia){
       if(mediaFile.size>15*1024*1024)throw new Error("Video/GIF lebih dari 15 MB.");
       mediaB64=await b64(mediaFile);
+      try{
+        drawStage();
+        const fb=await new Promise(res=>$("stage").toBlob(res,"image/webp",Number($("quality").value)/100));
+        if(fb&&fb.type==="image/webp")stickerB64=await b64(fb);
+      }catch(e){}
     }else{
       drawStage();
       const stickerBlob=await new Promise(res=>$("stage").toBlob(res,"image/webp",Number($("quality").value)/100));
