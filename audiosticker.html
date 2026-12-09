@@ -114,6 +114,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <p class="hint">Begini kira-kira stikernya di WhatsApp.</p>
         <div class="stage"><canvas id="stage" width="512" height="512" style="display:none"></canvas><div class="empty" id="stageEmpty">Belum ada gambar</div></div>
         <canvas id="wave" width="640" height="128"></canvas>
+        <audio id="previewAudio" controls preload="auto" style="width:100%;display:none;margin-bottom:10px"></audio>
         <button class="btn ghost" id="playBtn" disabled>▶ Putar suara hasil proses</button>
         <button class="btn" id="makeBtn" disabled>Buat link</button>
         <div class="msg" id="msg"></div>
@@ -144,6 +145,7 @@ const actx=new (window.AudioContext||window.webkitAudioContext)();
 EFFECTS.forEach(([v,t])=>{const b=document.createElement("button");b.className="chip"+(v==="none"?" on":"");b.textContent=t;b.onclick=()=>{effect=v;document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")};$("effects").appendChild(b)});
 
 function msg(t,ok){const m=$("msg");m.textContent=t;m.className="msg "+(ok?"ok":"err")}
+function setPreviewSrc(){const a=$("previewAudio");a.src=audioUrl;a.style.display="block";a.load()}
 function ready(){$("makeBtn").disabled=!(mediaEl&&audioBuf);$("playBtn").disabled=!audioBuf}
 
 function drawStage(){
@@ -183,7 +185,7 @@ async function setMedia(file){
     mediaEl=v;v.play().catch(()=>{});
     const loop=()=>{drawStage();if(mediaEl===v)requestAnimationFrame(loop)};loop();
     if(!audioBuf||audioFromVideo){
-      try{audioBuf=await decodeAudio(file);audioFromVideo=true;audioUrl=url;$("audioName").textContent="Suara dari video: "+file.name;drawWave()}
+      try{audioBuf=await decodeAudio(file);audioFromVideo=true;audioUrl=url;setPreviewSrc();$("audioName").textContent="Suara dari video: "+file.name;drawWave()}
       catch(e){msg("Suara video tidak bisa dibaca, pilih file audio terpisah.")}
     }
   }else{
@@ -197,7 +199,7 @@ async function setMedia(file){
 async function setAudio(file){
   if(!file)return;
   if(file.size>20*1024*1024)return msg("File audio lebih dari 20 MB.");
-  try{audioBuf=await decodeAudio(file);audioFromVideo=false;audioUrl=URL.createObjectURL(file);$("audioName").textContent=file.name;drawWave();msg("",true)}
+  try{audioBuf=await decodeAudio(file);audioFromVideo=false;audioUrl=URL.createObjectURL(file);setPreviewSrc();$("audioName").textContent=file.name;drawWave();msg("",true)}
   catch(e){msg("Audio tidak bisa dibaca. Coba format MP3, M4A, WAV, atau OGG.")}
   ready();
 }
@@ -274,22 +276,24 @@ async function b64(blob){
 }
 
 $("playBtn").onclick=()=>{
-  if(playing){playing.pause();playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";return}
+  const a=$("previewAudio");
+  if(!a.paused){a.pause();return}
   if(!audioUrl)return msg("Audio belum dipilih.");
-  const a=new Audio(audioUrl);
   const start=Math.max(0,Number($("trimStart").value)||0);
   let end=Number($("trimEnd").value)||0;
   const cap=$("long").checked?60:25;
   if(end<=start)end=start+cap;
   end=Math.min(end,start+cap);
-  a.currentTime=start;
   a.playbackRate=Number($("speed").value)||1;
   a.volume=Math.min(1,Number($("volume").value)||1);
-  a.ontimeupdate=()=>{if(a.currentTime>=end){a.pause();playing=null;$("playBtn").textContent="▶ Putar suara hasil proses"}};
-  a.onended=()=>{playing=null;$("playBtn").textContent="▶ Putar suara hasil proses"};
-  playing=a;
-  a.play().then(()=>{$("playBtn").textContent="⏸ Berhenti"}).catch(e=>{playing=null;msg("Preview gagal diputar: "+e.message)});
+  a.ontimeupdate=()=>{if(a.currentTime>=end&&a.currentTime>start+0.3)a.pause()};
+  const begin=()=>{try{a.currentTime=start}catch(e){} a.play().catch(e=>{if(e.name!=="AbortError")msg("Preview gagal diputar: "+e.message)})};
+  if(a.readyState>=1)begin();
+  else{a.addEventListener("loadedmetadata",begin,{once:true});a.load()}
 };
+$("previewAudio").addEventListener("play",()=>$("playBtn").textContent="⏸ Berhenti");
+$("previewAudio").addEventListener("pause",()=>$("playBtn").textContent="▶ Putar suara hasil proses");
+$("previewAudio").addEventListener("ended",()=>$("playBtn").textContent="▶ Putar suara hasil proses");
 
 $("makeBtn").onclick=async()=>{
   const btn=$("makeBtn");btn.disabled=true;btn.textContent="Membuat link...";
