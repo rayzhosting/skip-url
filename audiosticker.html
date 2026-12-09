@@ -336,7 +336,7 @@ $("makeBtn").onclick=async()=>{
       pack:$("pack").value.trim()||"Audio Sticker",
       author:$("author").value.trim()||"vanXone",
       name:$("reqName").value.trim().slice(0,64),
-      seconds:seconds,animated:Boolean(mediaB64)
+      seconds:seconds,animated:Boolean(mediaB64),crop:{fit:$("fit").value,zoom:Number($("zoom").value),posX:Number($("posX").value),posY:Number($("posY").value)}
     };
     if(payload.media&&payload.media.length>2500000){
       const uid=Math.random().toString(36).slice(2)+Date.now().toString(36);

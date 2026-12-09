@@ -135,7 +135,13 @@ module.exports = async function handler(req, res) {
       author: String(body.author || "vanXone").slice(0, 64),
       name: String(body.name || "").replace(/[\r\n*`_~]/g, " ").trim().slice(0, 64),
       seconds: seconds,
-      animated: Boolean(body.animated)
+      animated: Boolean(body.animated),
+      crop: body.crop && typeof body.crop === "object" ? {
+        fit: body.crop.fit === "contain" ? "contain" : "cover",
+        zoom: Math.max(50, Math.min(250, Number(body.crop.zoom) || 100)),
+        posX: Math.max(-100, Math.min(100, Number(body.crop.posX) || 0)),
+        posY: Math.max(-100, Math.min(100, Number(body.crop.posY) || 0))
+      } : null
     };
     const id = crypto.randomBytes(24).toString("base64url");
     await R.redis([["SET", "as:" + id, JSON.stringify(data), "EX", TTL, "NX"]]);
