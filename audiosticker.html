@@ -312,9 +312,9 @@ $("beepBtn").onclick=async()=>{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
   await ctx.resume();
   const o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.value=880;g.gain.value=0.5;
+  o.frequency.value=660;g.gain.value=1;
   o.connect(g);g.connect(ctx.destination);
-  o.start();o.stop(ctx.currentTime+0.6);
+  o.start();o.stop(ctx.currentTime+1.2);
   msg("Tes bunyi diputar, status audio: "+ctx.state,true);
 };
 $("makeBtn").onclick=async()=>{
