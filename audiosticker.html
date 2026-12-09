@@ -120,6 +120,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <div id="result">
           <label>Linknya siap — berlaku <span class="val" id="countdown">30:00</span>, sekali pakai</label>
           <div id="cmd"></div>
+          <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px">Kirim ke Bot WhatsApp</a>
           <button class="btn ghost" id="copyBtn">Salin perintah</button>
           <p class="hint" style="margin-top:10px">Kirim perintah itu ke bot vanXone (chat pribadi atau grup). Stiker bersuara dikirim balik, tinggal ketuk untuk memutar.</p>
         </div>
@@ -326,14 +327,21 @@ $("makeBtn").onclick=async()=>{
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||("Server error "+r.status));
     $("cmd").textContent=j.command;
+    $("waBtn").href="https://wa.me/62882005007273?text="+encodeURIComponent(j.command);
     $("result").style.display="block";
-    msg("Link siap. Tempel perintahnya ke bot vanXone.",true);
+    msg("Link siap. Tekan Enter atau tombol Kirim ke Bot WhatsApp.",true);
+    $("waBtn").focus();
     let left=j.expiresIn||1800;clearInterval(cdTimer);
     const tick=()=>{$("countdown").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");if(left--<=0)clearInterval(cdTimer)};
     tick();cdTimer=setInterval(tick,1000);
   }catch(e){msg(e.message||"Gagal membuat link.")}
   btn.disabled=false;btn.textContent="Buat link";
 };
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&$("result").style.display==="block"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
+    e.preventDefault();window.open($("waBtn").href,"_blank");
+  }
+});
 $("copyBtn").onclick=async()=>{
   try{await navigator.clipboard.writeText($("cmd").textContent);msg("Perintah tersalin.",true)}
   catch(e){msg("Gagal menyalin otomatis, salin manual teks perintahnya.")}
