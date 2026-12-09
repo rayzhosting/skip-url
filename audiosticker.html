@@ -261,14 +261,18 @@ async function b64(blob){
 }
 
 $("playBtn").onclick=async()=>{
-  if(playing){playing.stop();playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";return}
+  if(playing){playing.pause();playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";return}
   try{
-    await actx.resume();
     const {buffer}=await renderAudio();
-    const src=actx.createBufferSource();src.buffer=buffer;src.connect(actx.destination);
-    src.onended=()=>{playing=null;$("playBtn").textContent="▶ Putar suara hasil proses"};
-    playing=src;src.start();$("playBtn").textContent="⏸ Berhenti";
-  }catch(e){msg(e.message)}
+    // Putar lewat elemen audio biasa: lebih andal di Chrome Android daripada
+    // AudioContext yang dibuat sebelum ada sentuhan pengguna (bisa bisu).
+    const url=URL.createObjectURL(wavBlob(buffer));
+    const a=new Audio(url);
+    a.onended=()=>{playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";URL.revokeObjectURL(url)};
+    playing=a;
+    await a.play();
+    $("playBtn").textContent="⏸ Berhenti";
+  }catch(e){playing=null;$("playBtn").textContent="▶ Putar suara hasil proses";msg(e.message)}
 };
 
 $("makeBtn").onclick=async()=>{

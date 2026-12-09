@@ -49,6 +49,15 @@ module.exports = async function handler(req, res) {
     if (req.method === "GET") {
       const id = new URL(req.url, "https://x").searchParams.get("id") || "";
       if (!ID_RE.test(id)) return send(res, 400, { ok: false, error: "Link tidak valid" });
+      // WhatsApp mengambil URL ini untuk pratinjau link saat perintah dikirim.
+      // GET biasa TIDAK boleh menghanguskan link; klaim hanya lewat POST dari
+      // plugin, atau GET plugin lama yang User-Agent-nya vanXone-AudioSticker.
+      const ua = String(req.headers["user-agent"] || "");
+      if (!ua.includes("vanXone-AudioSticker")) {
+        const ex = await R.redis([["EXISTS", "as:" + id]]);
+        if (!ex[0]) return send(res, 404, { ok: false, error: "Link sudah dipakai atau kedaluwarsa" });
+        return send(res, 200, { ok: true, info: "Link Audio Sticker aktif. Kirim perintah .audiosticker ke bot vanXone untuk memakainya." });
+      }
       const r = await R.redis([["GETDEL", "as:" + id]]);
       if (!r[0]) return send(res, 404, { ok: false, error: "Link sudah dipakai atau kedaluwarsa" });
       const data = JSON.parse(r[0]);
@@ -57,13 +66,21 @@ module.exports = async function handler(req, res) {
 
     if (req.method !== "POST") return send(res, 405, { ok: false, error: "Method tidak didukung" });
 
+    const body = await readBody(req);
+    if (body.claim || (body.id && !body.sticker)) {
+      const id = String(body.id || "");
+      if (!ID_RE.test(id)) return send(res, 400, { ok: false, error: "Link tidak valid" });
+      const r = await R.redis([["GETDEL", "as:" + id]]);
+      if (!r[0]) return send(res, 404, { ok: false, error: "Link sudah dipakai atau kedaluwarsa" });
+      const data = JSON.parse(r[0]);
+      return send(res, 200, Object.assign({ ok: true }, data));
+    }
     // Rate limit sederhana per IP: maks 20 link / 10 menit.
     const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
     const rlKey = "as:rl:" + crypto.createHash("sha256").update(ip).digest("hex").slice(0, 24);
     const rl = await R.redis([["INCR", rlKey], ["EXPIRE", rlKey, 600]]);
     if (Number(rl[0]) > 20) return send(res, 429, { ok: false, error: "Terlalu sering membuat link, coba lagi nanti" });
 
-    const body = await readBody(req);
     const sticker = String(body.sticker || "");
     const audio = String(body.audio || "");
     if (!sticker || sticker.length > MAX_STICKER_B64 || !magic(sticker, "RIFF", "WEBP")) {
