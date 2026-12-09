@@ -139,7 +139,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <script>
 const $=id=>document.getElementById(id);
 const EFFECTS=[["none","Tanpa"],["deep","Berat"],["chipmunk","Cempreng"],["bass","Bass"],["echo","Gema"],["fast","Cepat"],["slow","Lambat"],["reverse","Mundur"]];
-let effect="none",mediaEl=null,mediaFile=null,mediaKind=null,audioBuf=null,audioFromVideo=false,playing=null,cdTimer=null,audioUrl=null;
+let effect="none",mediaEl=null,mediaFile=null,mediaBytes=null,mediaKind=null,audioBuf=null,audioFromVideo=false,playing=null,cdTimer=null,audioUrl=null;
 const actx=new (window.AudioContext||window.webkitAudioContext)();
 
 EFFECTS.forEach(([v,t])=>{const b=document.createElement("button");b.className="chip"+(v==="none"?" on":"");b.textContent=t;b.onclick=()=>{effect=v;document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")};$("effects").appendChild(b)});
@@ -176,7 +176,7 @@ function drawWave(){
 async function setMedia(file){
   if(!file)return;
   if(file.size>20*1024*1024)return msg("File media lebih dari 20 MB.");
-  mediaFile=file;$("mediaName").textContent=file.name;
+  mediaFile=file;mediaBytes=await file.arrayBuffer().catch(()=>null);$("mediaName").textContent=file.name;
   const url=URL.createObjectURL(file);
   if(file.type.startsWith("video/")){
     mediaKind="video";const v=document.createElement("video");v.src=url;v.muted=true;v.playsInline=true;v.loop=true;
@@ -315,7 +315,7 @@ $("makeBtn").onclick=async()=>{
     let stickerB64="",mediaB64="";
     if(isAnimMedia){
       if(mediaFile.size>15*1024*1024)throw new Error("Video/GIF lebih dari 15 MB.");
-      mediaB64=await b64(mediaFile);
+      mediaB64=await b64(mediaBytes?new Blob([mediaBytes],{type:mediaFile.type}):mediaFile);
       try{
         drawStage();
         const fb=await new Promise(res=>$("stage").toBlob(res,"image/webp",Number($("quality").value)/100));
