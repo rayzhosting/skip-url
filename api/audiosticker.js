@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
     };
     const id = crypto.randomBytes(24).toString("base64url");
     await R.redis([["SET", "as:" + id, JSON.stringify(data), "EX", TTL, "NX"]]);
-    const host = String(req.headers.host || "bypass.rayzstore.web.id").replace(/[^A-Za-z0-9.\-:]/g, "");
+    const host = String(req.headers.host || "fiona.rayzstore.web.id").replace(/[^A-Za-z0-9.\-:]/g, "");
     const url = "https://" + host + "/api/audiosticker?id=" + id;
     return send(res, 200, {
       ok: true,
