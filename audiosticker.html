@@ -76,6 +76,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <div><label for="pack">Nama pack</label><input type="text" id="pack" maxlength="64" placeholder="Audio Sticker"></div>
           <div><label for="author">Author</label><input type="text" id="author" maxlength="64" placeholder="vanXone"></div>
         </div>
+        <div style="margin-top:12px"><label for="reqName">Nama kamu (buat form request di saluran)</label><input type="text" id="reqName" maxlength="64" placeholder="Nama kamu"></div>
       </section>
 
       <section class="card">
@@ -287,6 +288,7 @@ $("makeBtn").onclick=async()=>{
       audio:await b64(wavBlob(buffer)),
       pack:$("pack").value.trim()||"Audio Sticker",
       author:$("author").value.trim()||"vanXone",
+      name:$("reqName").value.trim().slice(0,64),
       seconds:seconds,animated:false
     };
     const r=await fetch("/api/audiosticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});

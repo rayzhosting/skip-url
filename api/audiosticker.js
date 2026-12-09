@@ -95,6 +95,7 @@ module.exports = async function handler(req, res) {
       audio: audio,
       pack: String(body.pack || "Audio Sticker").slice(0, 64),
       author: String(body.author || "vanXone").slice(0, 64),
+      name: String(body.name || "").replace(/[\r\n*`_~]/g, " ").trim().slice(0, 64),
       seconds: seconds,
       animated: Boolean(body.animated)
     };
