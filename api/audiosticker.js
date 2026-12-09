@@ -75,6 +75,18 @@ module.exports = async function handler(req, res) {
       const data = JSON.parse(r[0]);
       return send(res, 200, Object.assign({ ok: true }, data));
     }
+    if (body.chunk) {
+      const c = body.chunk;
+      const uid = String(c.uploadId || "");
+      const idx = Number(c.index), total = Number(c.total);
+      const data = String(c.data || "");
+      if (!/^[A-Za-z0-9]{8,40}$/.test(uid) || !Number.isInteger(idx) || !Number.isInteger(total) ||
+          idx < 0 || total < 1 || total > 20 || idx >= total || !data || data.length > 1600000) {
+        return send(res, 400, { ok: false, error: "Chunk upload tidak valid" });
+      }
+      await R.redis([["SET", "as:up:" + uid + ":" + idx, data, "EX", TTL]]);
+      return send(res, 200, { ok: true, index: idx });
+    }
     // Rate limit sederhana per IP: maks 20 link / 10 menit.
     const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
     const rlKey = "as:rl:" + crypto.createHash("sha256").update(ip).digest("hex").slice(0, 24);
@@ -82,7 +94,21 @@ module.exports = async function handler(req, res) {
     if (Number(rl[0]) > 20) return send(res, 429, { ok: false, error: "Terlalu sering membuat link, coba lagi nanti" });
 
     const sticker = String(body.sticker || "");
-    const media = String(body.media || "");
+    let media = String(body.media || "");
+    if (!media && body.mediaRef) {
+      const uid = String(body.mediaRef.uploadId || "");
+      const total = Number(body.mediaRef.total);
+      if (!/^[A-Za-z0-9]{8,40}$/.test(uid) || !Number.isInteger(total) || total < 1 || total > 20) {
+        return send(res, 400, { ok: false, error: "Referensi upload tidak valid" });
+      }
+      const parts = [];
+      for (let i = 0; i < total; i++) {
+        const r = await R.redis([["GETDEL", "as:up:" + uid + ":" + i]]);
+        if (!r[0]) return send(res, 400, { ok: false, error: "Upload video tidak lengkap, coba lagi" });
+        parts.push(r[0]);
+      }
+      media = parts.join("");
+    }
     const mediaKind = body.mediaKind === "video" ? "video" : body.mediaKind === "gif" ? "gif" : "";
     const audio = String(body.audio || "");
     if (media) {
@@ -90,8 +116,8 @@ module.exports = async function handler(req, res) {
       const isGif = head.toString("ascii", 0, 3) === "GIF";
       const isMp4 = head.toString("ascii", 4, 8) === "ftyp";
       const isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
-      if (!mediaKind || media.length > 4200000 || !(isGif || isMp4 || isWebm)) {
-        return send(res, 400, { ok: false, error: "Video/GIF tidak valid atau lebih dari 3 MB" });
+      if (!mediaKind || media.length > 21000000 || !(isGif || isMp4 || isWebm)) {
+        return send(res, 400, { ok: false, error: "Video/GIF tidak valid atau lebih dari 15 MB" });
       }
     } else if (!sticker || sticker.length > MAX_STICKER_B64 || !magic(sticker, "RIFF", "WEBP")) {
       return send(res, 400, { ok: false, error: "Stiker tidak valid atau terlalu besar (maks ~1 MB)" });

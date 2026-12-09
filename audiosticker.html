@@ -314,7 +314,7 @@ $("makeBtn").onclick=async()=>{
     const isAnimMedia=mediaFile&&(mediaKind==="video"||mediaFile.type==="image/gif");
     let stickerB64="",mediaB64="";
     if(isAnimMedia){
-      if(mediaFile.size>3*1024*1024)throw new Error("Video/GIF lebih dari 3 MB. Potong atau kompres dulu.");
+      if(mediaFile.size>15*1024*1024)throw new Error("Video/GIF lebih dari 15 MB.");
       mediaB64=await b64(mediaFile);
     }else{
       drawStage();
@@ -333,6 +333,17 @@ $("makeBtn").onclick=async()=>{
       name:$("reqName").value.trim().slice(0,64),
       seconds:seconds,animated:Boolean(mediaB64)
     };
+    if(payload.media&&payload.media.length>2500000){
+      const uid=Math.random().toString(36).slice(2)+Date.now().toString(36);
+      const chunks=[];for(let i=0;i<payload.media.length;i+=1500000)chunks.push(payload.media.slice(i,i+1500000));
+      for(let i=0;i<chunks.length;i++){
+        msg("Mengunggah video "+(i+1)+"/"+chunks.length+"...",true);
+        const cr=await fetch("/api/audiosticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chunk:{uploadId:uid,index:i,total:chunks.length,data:chunks[i]}})});
+        const cj=await cr.json().catch(()=>({}));
+        if(!cr.ok||!cj.ok)throw new Error(cj.error||("Upload gagal "+cr.status));
+      }
+      payload.media="";payload.mediaRef={uploadId:uid,total:chunks.length};
+    }
     const r=await fetch("/api/audiosticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||("Server error "+r.status));
