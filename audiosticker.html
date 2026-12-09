@@ -116,6 +116,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <canvas id="wave" width="640" height="128"></canvas>
         <audio id="previewAudio" controls preload="auto" style="width:100%;display:none;margin-bottom:10px"></audio>
         <button class="btn ghost" id="playBtn" disabled>▶ Putar suara hasil proses</button>
+        <a class="btn ghost" id="dlPreview" style="display:none;text-align:center;text-decoration:none;margin-top:10px" download="preview-audiosticker.wav">Unduh preview suara</a>
         <button class="btn" id="makeBtn" disabled>Buat link</button>
         <div class="msg" id="msg"></div>
         <div id="result">
@@ -285,7 +286,9 @@ $("playBtn").onclick=async()=>{
     let peak=0;const ch=buffer.getChannelData(0);
     for(let i=0;i<ch.length;i+=10)peak=Math.max(peak,Math.abs(ch[i]));
     msg(peak>0.001?"Preview diputar, level suara "+Math.round(peak*100)+"%":"Audio di bagian ini memang senyap, geser potong mulai.",peak>0.001);
-    a.src=URL.createObjectURL(wavBlob(buffer,true));
+    const wavUrl=URL.createObjectURL(wavBlob(buffer,true));
+    a.src=wavUrl;
+    const dl=$("dlPreview");dl.href=wavUrl;dl.style.display="block";
     a.volume=1;a.muted=false;
     await a.play();
   }catch(e){
