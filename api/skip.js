@@ -159,8 +159,8 @@ const PROVIDERS = {
     fallbackProvider: "theresav", // bila tidak ada key khusus .eu, pakai key Theresav utama
     baseEnv: "THERESAV_EU_BASE_URL",
     base: "https://api.theresav.eu/api/bypass/",
-    // api.theresav.eu mewajibkan parameter ?apikey= (header x-api-key tetap dikirim juga)
-    auth: { type: "query", name: "apikey", alsoHeader: "x-api-key" },
+    // api.theresav.eu mewajibkan parameter ?apikey= plus header x-apikey (terverifikasi di Gaeun)
+    auth: { type: "query", name: "apikey", alsoHeader: "x-apikey" },
     map: THERESAV_MAP
   },
   fgsi: {
