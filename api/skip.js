@@ -138,7 +138,7 @@ const THERESAV_MAP = [
   "adlinksumo", "adsafe", "bicolink", "biplab", "cutwin", "delta", "droplink",
   "earnlinks", "izen", "linkpays", "linkpoi", "linkvertise", "moneyblink",
   "move2link", "ouo", "sfl", "sub2unlock", "sub4unlock", "vplink", "pndk",
-  "shrinkme", "tpi", "universal"
+  "shrinkme", "tpi", "arahlink", "link2unlock", "universal"
 ].reduce(function (m, k) { m[k] = k; return m; }, {});
 
 const PROVIDERS = {

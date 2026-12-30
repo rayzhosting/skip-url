@@ -23,6 +23,8 @@
     { endpoint: "linkpays", name: "LinkPays", domains: ["linkpays.in"] },
     { endpoint: "moneyblink", name: "MoneyBlink", domains: ["moneyblink.com"] },
     { endpoint: "bicolink", name: "Bicolink", domains: ["bicolink.net"] },
+    { endpoint: "arahlink", name: "ArahLink", domains: expand("arahlink") },
+    { endpoint: "link2unlock", name: "Link2Unlock", domains: expand("link2unlock") },
 
     /* Tersedia di provider tapi belum ada daftar domainnya: pilih manual atau biarkan lewat Universal */
     { endpoint: "biplab", name: "Biplab", domains: [] },
@@ -52,7 +54,7 @@
     move2link: ["move2link"], linkpoi: ["linkpoi"], earnlinks: ["earnlinks"], cutwin: ["cutwin"], biplab: ["biplab"],
     droplink: ["droplink"], linkpays: ["linkpays"], moneyblink: ["moneyblink"], bicolink: ["bicolink"],
     vplink: ["vplink"], shrinkme: ["shrinkme"], sub2unlock: ["sub2unlock"], sub4unlock: ["sub4unlock", "subs4unlock"],
-    linkvertise: ["linkvertise"], adlinksumo: ["adlinksumo"], adsafe: ["adsafelink"]
+    linkvertise: ["linkvertise"], adlinksumo: ["adlinksumo"], adsafe: ["adsafelink"], arahlink: ["arahlink"], link2unlock: ["link2unlock"]
   };
   window.SERVICES.forEach(function (s) { s.keywords = KEYWORDS[s.endpoint] || []; });
 })();
