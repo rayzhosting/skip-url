@@ -9,7 +9,7 @@
   function expand(name) { return tlds.map(function (t) { return name + "." + t; }); }
 
   window.SERVICES = [
-    { endpoint: "sfl", name: "SFL.gl", domains: ["sfl.gl", "tutwuri.com"] },
+    { endpoint: "sfl", name: "SFL.gl", domains: ["sfl.gl", "tutwuri.com", "semawur.com"] },
     { endpoint: "ouo", name: "Ouo.io / Ouo.press", domains: ["ouo.io", "ouo.press"] },
     { endpoint: "linkvertise", name: "Linkvertise", domains: ["linkvertise.com"] },
     { endpoint: "adlinksumo", name: "AdLinkSumo / Kalimbachords", domains: ["adlinksumo.com", "kalimbachords.net"] },
