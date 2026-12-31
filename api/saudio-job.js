@@ -122,21 +122,25 @@ module.exports = async function handler(req, res) {
           idx < 0 || total < 1 || total > 24 || idx >= total || !data || data.length > 1600000) {
         return send(res, 400, { ok: false, error: "Chunk hasil tidak valid" });
       }
-      await R.redis([["SET", "asjob:out:" + id + ":" + idx, data, "EX", TTL]]);
+      const prefix = body.kind === "webp" ? "asjob:webp:" : "asjob:out:";
+      await R.redis([["SET", prefix + id + ":" + idx, data, "EX", TTL]]);
       return send(res, 200, { ok: true, index: idx });
     }
 
     if (action === "complete") {
       const id = String(body.id || "");
       const webp = String(body.webp || "");
+      const webpTotal = Number(body.webpTotal || 0);
       const oggTotal = Number(body.oggTotal);
-      if (!ID_RE.test(id) || !webp || webp.length > 1600000 ||
+      if (!ID_RE.test(id) || (!webp && !webpTotal) || webp.length > 1600000 ||
+          !Number.isInteger(webpTotal) || webpTotal < 0 || webpTotal > 24 ||
           !Number.isInteger(oggTotal) || oggTotal < 0 || oggTotal > 24) {
         return send(res, 400, { ok: false, error: "Hasil tidak valid" });
       }
       const job = {
         status: "done",
         webp: webp,
+        webpTotal: webpTotal,
         oggTotal: oggTotal,
         seconds: Math.max(1, Math.min(600, Math.round(Number(body.seconds) || 1))),
         doneAt: Date.now()
@@ -167,7 +171,7 @@ module.exports = async function handler(req, res) {
       }
       await R.redis([["DEL", "asjob:" + id]]);
       return send(res, 200, {
-        ok: true, status: "done", webp: job.webp,
+        ok: true, status: "done", webp: job.webp, webpTotal: job.webpTotal || 0,
         oggTotal: job.oggTotal, seconds: job.seconds
       });
     }
@@ -178,7 +182,8 @@ module.exports = async function handler(req, res) {
       if (!ID_RE.test(id) || !Number.isInteger(idx) || idx < 0 || idx > 23) {
         return send(res, 400, { ok: false, error: "Chunk tidak valid" });
       }
-      const r = await R.redis([["GETDEL", "asjob:out:" + id + ":" + idx]]);
+      const prefix = body.kind === "webp" ? "asjob:webp:" : "asjob:out:";
+      const r = await R.redis([["GETDEL", prefix + id + ":" + idx]]);
       if (!r[0]) return send(res, 404, { ok: false, error: "Chunk hasil hilang" });
       return send(res, 200, { ok: true, data: r[0] });
     }

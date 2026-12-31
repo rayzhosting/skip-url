@@ -57,7 +57,7 @@ def convert(job, media):
             webp = open(webp_path, "rb").read()
         else:
             best = None
-            for dur, q in ((25, 25), (25, 12), (15, 8), (10, 4)):
+            for dur, q in ((25, 25), (25, 12), (15, 8), (10, 4), (7, 4), (5, 4), (3, 4)):
                 t0 = time.time()
                 run(["ffmpeg", "-y", "-threads", "4", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
                      "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
@@ -102,8 +102,13 @@ def handle(job):
     for i, data in enumerate(ogg_chunks):
         call({"action": "result-chunk", "id": job["id"], "index": i,
               "total": len(ogg_chunks), "data": data})
+    webp_b64 = base64.b64encode(webp).decode()
+    webp_chunks = [webp_b64[i:i + CHUNK] for i in range(0, len(webp_b64), CHUNK)]
+    for i, data in enumerate(webp_chunks):
+        call({"action": "result-chunk", "kind": "webp", "id": job["id"], "index": i,
+              "total": len(webp_chunks), "data": data})
     call({"action": "complete", "id": job["id"],
-          "webp": base64.b64encode(webp).decode(),
+          "webpTotal": len(webp_chunks),
           "oggTotal": len(ogg_chunks), "seconds": seconds})
     print("selesai", job["id"], "webp", len(webp), "ogg", len(ogg), flush=True)
 
