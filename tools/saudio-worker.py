@@ -56,21 +56,21 @@ def convert(job, media):
                  "-c:v", "libwebp", "-lossless", "0", "-q:v", "80", "-an", webp_path])
             webp = open(webp_path, "rb").read()
         else:
-            done = False
-            for dur in (25, 15, 10, 7, 5, 3):
-                q = 40
-                for _ in range(3):
-                    run(["ffmpeg", "-y", "-threads", "4", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
-                         "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
-                         "-q:v", str(q), "-loop", "0", "-preset", "picture",
-                         "-an", "-fps_mode", "passthrough", webp_path])
-                    webp = open(webp_path, "rb").read()
-                    if len(webp) <= TARGET_WEBP:
-                        done = True
-                        break
-                    q = max(4, min(q - 1, round(q * (TARGET_WEBP / len(webp)) ** 0.7)))
-                if done:
+            best = None
+            for dur, q in ((25, 25), (25, 12), (15, 8), (10, 4)):
+                t0 = time.time()
+                run(["ffmpeg", "-y", "-threads", "4", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
+                     "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
+                     "-q:v", str(q), "-loop", "0", "-preset", "picture",
+                     "-an", "-fps_mode", "passthrough", webp_path])
+                webp = open(webp_path, "rb").read()
+                print("encode", dur, "q", q, "ukuran", len(webp),
+                      "waktu", round(time.time() - t0, 1), flush=True)
+                if best is None or len(webp) < len(best):
+                    best = webp
+                if len(webp) <= TARGET_WEBP:
                     break
+            webp = best
         ogg = b""
         seconds = 1
         try:
