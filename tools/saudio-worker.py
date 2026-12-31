@@ -58,8 +58,9 @@ def convert(job, media):
         else:
             done = False
             for dur in (25, 15, 10, 7, 5, 3):
-                for q in (40, 25, 15, 8, 4):
-                    run(["ffmpeg", "-y", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
+                q = 40
+                for _ in range(3):
+                    run(["ffmpeg", "-y", "-threads", "4", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
                          "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
                          "-q:v", str(q), "-loop", "0", "-preset", "picture",
                          "-an", "-fps_mode", "passthrough", webp_path])
@@ -67,6 +68,7 @@ def convert(job, media):
                     if len(webp) <= TARGET_WEBP:
                         done = True
                         break
+                    q = max(4, min(q - 1, round(q * (TARGET_WEBP / len(webp)) ** 0.7)))
                 if done:
                     break
         ogg = b""
