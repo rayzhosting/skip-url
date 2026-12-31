@@ -70,6 +70,12 @@ module.exports = async function handler(req, res) {
         uploadId: uid,
         total: total,
         kind: body.kind === "image" ? "image" : "video",
+        crop: body.crop && typeof body.crop === "object" ? {
+          fit: body.crop.fit === "contain" ? "contain" : "cover",
+          zoom: Math.max(50, Math.min(250, Number(body.crop.zoom) || 100)),
+          posX: Math.max(-100, Math.min(100, Number(body.crop.posX) || 0)),
+          posY: Math.max(-100, Math.min(100, Number(body.crop.posY) || 0))
+        } : null,
         createdAt: Date.now()
       };
       const r = await R.redis([
@@ -93,7 +99,7 @@ module.exports = async function handler(req, res) {
       await R.redis([["SET", "asjob:" + id, JSON.stringify(job), "EX", TTL]]);
       return send(res, 200, {
         ok: true,
-        job: { id: id, uploadId: job.uploadId, total: job.total, kind: job.kind }
+        job: { id: id, uploadId: job.uploadId, total: job.total, kind: job.kind, crop: job.crop || null }
       });
     }
 

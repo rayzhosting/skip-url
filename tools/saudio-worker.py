@@ -41,23 +41,33 @@ def convert(job, media):
         ogg_path = os.path.join(td, "out.ogg")
         with open(src, "wb") as f:
             f.write(media)
-        vf = ("fps=15,scale=512:512:force_original_aspect_ratio=decrease,"
-              "format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000,setsar=1")
+        crop = job.get("crop") or {}
+        zoom = max(0.5, min(2.5, (crop.get("zoom") or 100) / 100))
+        ox = (crop.get("posX") or 0) / 100 * 256
+        oy = (crop.get("posY") or 0) / 100 * 256
+        base = "min(512/iw\\,512/ih)" if crop.get("fit") == "contain" else "max(512/iw\\,512/ih)"
+        sc = f"({base})*{zoom}"
+        vf = (f"scale='trunc(iw*{sc}/2)*2':'trunc(ih*{sc}/2)*2',"
+              f"crop='min(512\\,iw)':'min(512\\,ih)':'max(0\\,min(iw-512\\,(iw-512)/2-{ox}))':'max(0\\,min(ih-512\\,(ih-512)/2-{oy}))',"
+              f"format=rgba,pad=512:512:'max(0\\,(512-iw)/2+{ox})':'max(0\\,(512-ih)/2+{oy})':color=#00000000,setsar=1")
         webp = None
         if job.get("kind") == "image":
-            run(["ffmpeg", "-y", "-i", src, "-vf",
-                 "scale=512:512:force_original_aspect_ratio=decrease,format=rgba,"
-                 "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000,setsar=1",
+            run(["ffmpeg", "-y", "-i", src, "-vf", vf,
                  "-c:v", "libwebp", "-lossless", "0", "-q:v", "80", "-an", webp_path])
             webp = open(webp_path, "rb").read()
         else:
-            for q in (40, 25, 15, 8, 4):
-                run(["ffmpeg", "-y", "-i", src, "-t", "25", "-vf", vf,
-                     "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
-                     "-q:v", str(q), "-loop", "0", "-preset", "picture",
-                     "-an", "-fps_mode", "passthrough", webp_path])
-                webp = open(webp_path, "rb").read()
-                if len(webp) <= TARGET_WEBP:
+            done = False
+            for dur in (25, 15, 10, 7, 5, 3):
+                for q in (40, 25, 15, 8, 4):
+                    run(["ffmpeg", "-y", "-i", src, "-t", str(dur), "-vf", "fps=15," + vf,
+                         "-c:v", "libwebp", "-lossless", "0", "-compression_level", "4",
+                         "-q:v", str(q), "-loop", "0", "-preset", "picture",
+                         "-an", "-fps_mode", "passthrough", webp_path])
+                    webp = open(webp_path, "rb").read()
+                    if len(webp) <= TARGET_WEBP:
+                        done = True
+                        break
+                if done:
                     break
         ogg = b""
         seconds = 1
